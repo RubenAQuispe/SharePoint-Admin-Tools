@@ -5,21 +5,15 @@ A comprehensive toolkit for scanning, auditing, and managing OneDrive permission
 ## 🛠️ Available Tools
 
 ### 1. Check-OneDrivePermissions.ps1
-**Purpose:** Scan a single user's OneDrive for all shared permissions
-- **Use Case:** Detailed analysis of one specific OneDrive
-- **Output:** CSV report of all permissions in the OneDrive
+**Purpose:** Scan a single user's OneDrive for all shared permissions with another specific user
+- **Use Case:** Detailed analysis of sharing between two users
+- **Output:** CSV report of all permissions found
 - **Safety:** Read-only operation
 
-### 2. Scan-AllOneDrivesForUser.ps1  
-**Purpose:** Scan all OneDrives in the organization for permissions granted to a specific user
-- **Use Case:** Find everywhere a user has been granted access
-- **Output:** CSV report showing which OneDrives the user can access
-- **Safety:** Read-only operation
-
-### 3. Remove-UserPermissions.ps1
+### 2. Remove-UserPermissions.ps1
 **Purpose:** Remove user permissions from OneDrives based on CSV reports
 - **Use Case:** Clean up permissions after user departure or role change
-- **Input:** CSV files from the scanning tools above
+- **Input:** CSV files from Check-OneDrivePermissions.ps1 scanning tool
 - **Safety:** 🛡️ **CRITICAL SAFETY FEATURE** - Never removes permissions from user's own OneDrive
 - **Default:** Dry-run mode (preview only)
 - **Enhanced:** Robust handling of drive ID formats and improved folder navigation
@@ -29,22 +23,22 @@ A comprehensive toolkit for scanning, auditing, and managing OneDrive permission
 ### Complete Workflow Example
 This is the recommended workflow for safely removing a user's permissions:
 
-1. **Find all OneDrives where the user has access:**
+1. **Scan a specific OneDrive for permissions granted to a target user:**
    ```powershell
-   # Scan the entire organization to find where jane.smith@company.com has access
-   .\Scan-AllOneDrivesForUser.ps1 -TargetUserEmail "jane.smith@company.com" -AuthMethod "Certificate" -CertificatePath "C:\Certs\SharePointAudit.pfx" -ClientId "4be377c6-ed0f-4457-abe2-2cde63c9f897" -TenantId "7182fc16-7e98-4fd7-ab66-75893f065754"
+   # Check john.doe's OneDrive for all permissions granted to jane.smith@company.com
+   .\Check-OneDrivePermissions.ps1 -SourceUserEmail "john.doe@company.com" -TargetUserEmail "jane.smith@company.com" -AuthMethod "Certificate" -CertificatePath "C:\Certs\SharePointAudit.pfx" -ClientId "4be377c6-ed0f-4457-abe2-2cde63c9f897" -TenantId "7182fc16-7e98-4fd7-ab66-75893f065754"
    ```
 
 2. **Preview the permission removal (safe dry run):**
    ```powershell
    # Preview what would be removed without making any changes
-   .\Remove-UserPermissions.ps1 -InputCsvPath "AllOneDrivesReport_jane_smith_company_com_20250624_083000.csv" -TargetUserEmail "jane.smith@company.com" -AuthMethod "Certificate" -CertificatePath "C:\Certs\SharePointAudit.pfx" -ClientId "4be377c6-ed0f-4457-abe2-2cde63c9f897" -TenantId "7182fc16-7e98-4fd7-ab66-75893f065754" -DryRun $true
+   .\Remove-UserPermissions.ps1 -InputCsvPath "OneDrivePermissionsReport_20250624_083000.csv" -TargetUserEmail "jane.smith@company.com" -AuthMethod "Certificate" -CertificatePath "C:\Certs\SharePointAudit.pfx" -ClientId "4be377c6-ed0f-4457-abe2-2cde63c9f897" -TenantId "7182fc16-7e98-4fd7-ab66-75893f065754" -DryRun $true
    ```
 
 3. **Execute the actual permission removal:**
    ```powershell
    # After confirming the dry run results, perform the actual removal
-   .\Remove-UserPermissions.ps1 -InputCsvPath "AllOneDrivesReport_jane_smith_company_com_20250624_083000.csv" -TargetUserEmail "jane.smith@company.com" -AuthMethod "Certificate" -CertificatePath "C:\Certs\SharePointAudit.pfx" -ClientId "4be377c6-ed0f-4457-abe2-2cde63c9f897" -TenantId "7182fc16-7e98-4fd7-ab66-75893f065754" -DryRun $false
+   .\Remove-UserPermissions.ps1 -InputCsvPath "OneDrivePermissionsReport_20250624_083000.csv" -TargetUserEmail "jane.smith@company.com" -AuthMethod "Certificate" -CertificatePath "C:\Certs\SharePointAudit.pfx" -ClientId "4be377c6-ed0f-4457-abe2-2cde63c9f897" -TenantId "7182fc16-7e98-4fd7-ab66-75893f065754" -DryRun $false
    ```
 
 ### Prerequisites
@@ -57,11 +51,8 @@ This is the recommended workflow for safely removing a user's permissions:
 
 1. **Scan for permissions:**
    ```powershell
-   # Option A: Check all permissions in John's OneDrive
-   .\Check-OneDrivePermissions.ps1 -OneDriveOwnerEmail "john.doe@company.com"
-   
-   # Option B: Find all OneDrives where Jane has access
-   .\Scan-AllOneDrivesForUser.ps1 -TargetUserEmail "jane.smith@company.com"
+   # Check permissions in John's OneDrive that are shared with Jane
+   .\Check-OneDrivePermissions.ps1 -SourceUserEmail "john.doe@company.com" -TargetUserEmail "jane.smith@company.com"
    ```
 
 2. **Preview permission removal:**
@@ -80,59 +71,39 @@ This is the recommended workflow for safely removing a user's permissions:
 
 ### Check-OneDrivePermissions.ps1
 
-**Purpose:** Comprehensive scan of a single user's OneDrive to identify all shared files and folders.
+**Purpose:** Comprehensive scan of a user's OneDrive to identify all files and folders shared with a specific target user.
 
 **Parameters:**
-- `OneDriveOwnerEmail` - Email of the OneDrive owner to scan
+- `SourceUserEmail` - Email of the OneDrive owner to scan
+- `TargetUserEmail` - Email of the user to check permissions for
 - `OutputPath` - Custom output file path (optional)
 - `TenantId` - Azure AD Tenant ID (optional)
 - `ClientId` - Application Client ID (optional)
 - `CertificatePath` - Certificate file path for auth (optional)
 - `AuthMethod` - Authentication method: Interactive, Certificate, or ClientSecret
+- `Recursive` - Include subfolders (default: $true)
+- `IncludeInherited` - Include inherited permissions (default: $true)
+- `DebugMode` - Enable detailed debug output
 
 **Example:**
 ```powershell
-.\Check-OneDrivePermissions.ps1 -OneDriveOwnerEmail "user@company.com" -OutputPath "C:\Reports\UserPermissions.csv"
+.\Check-OneDrivePermissions.ps1 -SourceUserEmail "john.doe@company.com" -TargetUserEmail "jane.smith@company.com" -OutputPath "C:\Reports\SharedPermissions.csv"
 ```
 
 **Output Columns:**
-- `OneDriveOwner` - Owner of the OneDrive
 - `ItemPath` - Path to the shared item
 - `ItemType` - File or Folder
+- `PermissionLevel` - Permission roles (read, write, etc.)
+- `ShareType` - Type of sharing (Direct, Link-based, etc.)
+- `IsInherited` - Whether permission is inherited
+- `InheritedFrom` - Source of inherited permission
 - `PermissionId` - Unique permission identifier
-- `UserEmail` - Email of user with access
 - `UserDisplayName` - Display name of user
-- `PermissionType` - Read, Write, etc.
-- `ShareType` - Direct, Inherited, etc.
-
-### Scan-AllOneDrivesForUser.ps1
-
-**Purpose:** Organization-wide scan to find all OneDrives where a specific user has been granted permissions.
-
-**Parameters:**
-- `TargetUserEmail` - Email of user to search for
-- `OutputPath` - Custom output file path (optional)
-- `TenantId` - Azure AD Tenant ID (optional)
-- `ClientId` - Application Client ID (optional)
-- `CertificatePath` - Certificate file path for auth (optional)
-- `AuthMethod` - Authentication method: Interactive, Certificate, or ClientSecret
-- `MaxConcurrentJobs` - Number of parallel scans (default: 5)
-
-**Example:**
-```powershell
-.\Scan-AllOneDrivesForUser.ps1 -TargetUserEmail "contractor@company.com" -OutputPath "C:\Reports\ContractorAccess.csv"
-```
-
-**Output Columns:**
-- `OneDriveOwnerEmail` - Owner of the OneDrive being accessed
-- `OneDriveOwnerDisplayName` - Display name of OneDrive owner
-- `ItemPath` - Path to the shared item
-- `ItemType` - File or Folder
-- `PermissionId` - Unique permission identifier
-- `TargetUserEmail` - Email of target user (the one being searched for)
-- `TargetUserDisplayName` - Display name of target user
-- `PermissionType` - Read, Write, etc.
-- `ShareType` - Direct, Inherited, etc.
+- `UserEmail` - Email of user with access
+- `UserId` - User ID
+- `LinkWebUrl` - URL of sharing link (if applicable)
+- `CreatedDateTime` - When permission was created
+- `LastModifiedDateTime` - When permission was last modified
 
 ### Remove-UserPermissions.ps1
 
@@ -146,7 +117,7 @@ This is the recommended workflow for safely removing a user's permissions:
 - **Batch processing** with rate limiting protection
 
 **Parameters:**
-- `InputCsvPath` - Path to CSV from scanning tools
+- `InputCsvPath` - Path to CSV from Check-OneDrivePermissions.ps1
 - `TargetUserEmail` - Email of user whose permissions to remove
 - `DryRun` - Preview mode (default: $true)
 - `BatchSize` - Permissions per batch (default: 10)
@@ -156,6 +127,7 @@ This is the recommended workflow for safely removing a user's permissions:
 - `ClientId` - Application Client ID (optional)
 - `CertificatePath` - Certificate file path for auth (optional)
 - `AuthMethod` - Authentication method: Interactive, Certificate, or ClientSecret
+- `DebugMode` - Enable detailed debug output
 
 **Example:**
 ```powershell
@@ -194,43 +166,46 @@ This is the recommended workflow for safely removing a user's permissions:
 ## 📊 Common Use Cases
 
 ### Employee Departure Cleanup
-1. **Scan for all access:**
+1. **Scan for permissions between manager and departing employee:**
    ```powershell
-   .\Scan-AllOneDrivesForUser.ps1 -TargetUserEmail "departing.employee@company.com"
+   .\Check-OneDrivePermissions.ps1 -SourceUserEmail "manager@company.com" -TargetUserEmail "departing.employee@company.com"
    ```
 
 2. **Preview removal:**
    ```powershell
-   .\Remove-UserPermissions.ps1 -InputCsvPath "ScanResults.csv" -TargetUserEmail "departing.employee@company.com" -DryRun $true
+   .\Remove-UserPermissions.ps1 -InputCsvPath "OneDrivePermissionsReport_20250624_083000.csv" -TargetUserEmail "departing.employee@company.com" -DryRun $true
    ```
 
 3. **Execute removal:**
    ```powershell
-   .\Remove-UserPermissions.ps1 -InputCsvPath "ScanResults.csv" -TargetUserEmail "departing.employee@company.com" -DryRun $false
+   .\Remove-UserPermissions.ps1 -InputCsvPath "OneDrivePermissionsReport_20250624_083000.csv" -TargetUserEmail "departing.employee@company.com" -DryRun $false
    ```
 
 ### Contractor Access Audit
-1. **Check what contractor can access:**
+1. **Check what files project manager has shared with contractor:**
    ```powershell
-   .\Scan-AllOneDrivesForUser.ps1 -TargetUserEmail "contractor@external.com"
+   .\Check-OneDrivePermissions.ps1 -SourceUserEmail "project.manager@company.com" -TargetUserEmail "contractor@external.com"
    ```
 
-2. **Audit specific user's sharing:**
-   ```powershell
-   .\Check-OneDrivePermissions.ps1 -OneDriveOwnerEmail "project.manager@company.com"
-   ```
+2. **Review and document the shared access:**
+   - Review the generated CSV report
+   - Verify all shared items are appropriate
+   - Document for compliance purposes
 
 ### Department Reorganization
-1. **Scan affected users:**
+1. **Scan OneDrives for permissions granted to transferring users:**
    ```powershell
-   .\Scan-AllOneDrivesForUser.ps1 -TargetUserEmail "user1@company.com"
-   .\Scan-AllOneDrivesForUser.ps1 -TargetUserEmail "user2@company.com"
+   # Check User 1's OneDrive for permissions granted to User 2
+   .\Check-OneDrivePermissions.ps1 -SourceUserEmail "user1@company.com" -TargetUserEmail "user2@company.com"
+
+   # Check User 2's OneDrive for permissions granted to User 1
+   .\Check-OneDrivePermissions.ps1 -SourceUserEmail "user2@company.com" -TargetUserEmail "user1@company.com"
    ```
 
 2. **Bulk permission cleanup:**
    ```powershell
-   .\Remove-UserPermissions.ps1 -InputCsvPath "User1Access.csv" -TargetUserEmail "user1@company.com"
-   .\Remove-UserPermissions.ps1 -InputCsvPath "User2Access.csv" -TargetUserEmail "user2@company.com"
+   .\Remove-UserPermissions.ps1 -InputCsvPath "User1ToUser2Permissions.csv" -TargetUserEmail "user2@company.com" -DryRun $false
+   .\Remove-UserPermissions.ps1 -InputCsvPath "User2ToUser1Permissions.csv" -TargetUserEmail "user1@company.com" -DryRun $false
    ```
 
 ## 🔧 Required Azure App Permissions
